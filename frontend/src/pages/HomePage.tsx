@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import AudioPlayer from "../components/tts/AudioPlayer";
 import DownloadButton from "../components/tts/DownloadButton";
@@ -17,79 +17,115 @@ import useSpeech from "../hooks/useSpeech";
 import type { Language } from "../types/language.types";
 import type { Voice } from "../types/voice.types";
 
+import { getVoices } from "../api/client";
+
 import { formatFileName } from "../utils/formatFileName";
 
 /* =========================================================
    LANGUAGE DATA
    ========================================================= */
 
-const languages: Language[] = [
-  {
-    code: "en-US",
-    name: "English (US)",
-  },
-  {
-    code: "hi-IN",
-    name: "Hindi",
-  },
-  {
-    code: "gu-IN",
-    name: "Gujarati",
-  },
-  {
-    code: "mr-IN",
-    name: "Marathi",
-  },
-];
+const languageDisplayNames = new Intl.DisplayNames(["en"], {
+  type: "language",
+});
 
-/* =========================================================
-   VOICE DATA
-   ========================================================= */
+const regionDisplayNames = new Intl.DisplayNames(["en"], {
+  type: "region",
+});
 
-const voices: Voice[] = [
-  {
-    id: "en-us-female-1",
-    name: "Emma",
-    language: "en-US",
-    gender: "Female",
-  },
-  {
-    id: "en-us-male-1",
-    name: "James",
-    language: "en-US",
-    gender: "Male",
-  },
-  {
-    id: "hi-in-female-1",
-    name: "Priya",
-    language: "hi-IN",
-    gender: "Female",
-  },
-  {
-    id: "hi-in-male-1",
-    name: "Arjun",
-    language: "hi-IN",
-    gender: "Male",
-  },
-  {
-    id: "gu-in-female-1",
-    name: "Kavya",
-    language: "gu-IN",
-    gender: "Female",
-  },
-  {
-    id: "mr-in-male-1",
-    name: "Rohan",
-    language: "mr-IN",
-    gender: "Male",
-  },
-];
+const customLanguageNames: Record<string, string> = {
+  en: "English",
+  hi: "Hindi",
+  gu: "Gujarati",
+  mr: "Marathi",
+  bn: "Bengali",
+  ta: "Tamil",
+  te: "Telugu",
+  kn: "Kannada",
+  ml: "Malayalam",
+  pa: "Punjabi",
+  ur: "Urdu",
+  ne: "Nepali",
+  sa: "Sanskrit",
+
+  es: "Spanish",
+  fr: "French",
+  de: "German",
+  it: "Italian",
+  pt: "Portuguese",
+  nl: "Dutch",
+  ru: "Russian",
+  uk: "Ukrainian",
+  pl: "Polish",
+  cs: "Czech",
+  sv: "Swedish",
+  da: "Danish",
+  fi: "Finnish",
+  no: "Norwegian",
+  el: "Greek",
+  tr: "Turkish",
+
+  ar: "Arabic",
+  fa: "Persian",
+  he: "Hebrew",
+
+  ja: "Japanese",
+  ko: "Korean",
+  zh: "Chinese",
+  cmn: "Mandarin Chinese",
+  yue: "Cantonese",
+
+  id: "Indonesian",
+  ms: "Malay",
+  th: "Thai",
+  vi: "Vietnamese",
+  fil: "Filipino",
+
+  af: "Afrikaans",
+  am: "Amharic",
+  sw: "Swahili",
+  ro: "Romanian",
+  hu: "Hungarian",
+  bg: "Bulgarian",
+  ca: "Catalan",
+  et: "Estonian",
+  eu: "Basque",
+  gl: "Galician",
+  is: "Icelandic",
+  sk: "Slovak",
+  sl: "Slovenian",
+};
+
+const getLanguageName = (languageCode: string): string => {
+  const [languagePart, regionPart] = languageCode.split("-");
+
+  const languageName =
+    customLanguageNames[languagePart] ??
+    languageDisplayNames.of(languagePart) ??
+    languagePart;
+
+  if (!regionPart) {
+    return languageName;
+  }
+
+  const regionName = regionDisplayNames.of(regionPart);
+
+  if (!regionName) {
+    return languageName;
+  }
+
+  return `${languageName} (${regionName})`;
+};
 
 /* =========================================================
    HOME PAGE
    ========================================================= */
 
 function HomePage() {
+  const [voices, setVoices] = useState<Voice[]>([]);
+  const [isVoicesLoading, setIsVoicesLoading] = useState(true);
+  const [voicesError, setVoicesError] = useState<string | null>(null);
+
   const {
     text,
     setText,
@@ -118,6 +154,55 @@ function HomePage() {
   } = useSpeech();
 
   /* =======================================================
+     LOAD VOICES FROM BACKEND
+     ======================================================= */
+
+  useEffect(() => {
+    const loadVoices = async () => {
+      try {
+        setIsVoicesLoading(true);
+        setVoicesError(null);
+
+        const availableVoices = await getVoices();
+
+        setVoices(availableVoices);
+      } catch (error) {
+        console.error("Failed to load voices:", error);
+
+        setVoicesError(
+          error instanceof Error
+            ? error.message
+            : "Failed to load voices"
+        );
+      } finally {
+        setIsVoicesLoading(false);
+      }
+    };
+
+    loadVoices();
+  }, []);
+
+  /* =======================================================
+     LANGUAGES
+     ======================================================= */
+
+  const languages = useMemo<Language[]>(() => {
+    const uniqueLanguages = Array.from(
+      new Set(voices.map((voice) => voice.language)),
+    );
+
+    return uniqueLanguages
+      .filter(Boolean)
+      .map((code) => ({
+        code,
+        name: getLanguageName(code),
+      }))
+      .sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+  }, [voices]);
+
+  /* =======================================================
      FILTER VOICES BY LANGUAGE
      ======================================================= */
 
@@ -125,7 +210,7 @@ function HomePage() {
     return voices.filter(
       (voice) => voice.language === language,
     );
-  }, [language]);
+  }, [voices, language]);
 
   /* =======================================================
      SELECTED VOICE
@@ -135,7 +220,7 @@ function HomePage() {
     return voices.find(
       (voice) => voice.id === voiceId,
     );
-  }, [voiceId]);
+  }, [voices, voiceId]);
 
   /* =======================================================
      SELECTED LANGUAGE
@@ -145,7 +230,7 @@ function HomePage() {
     return languages.find(
       (item) => item.code === language,
     );
-  }, [language]);
+  }, [languages, language]);
 
   /* =======================================================
      WORD COUNT
@@ -616,6 +701,14 @@ function HomePage() {
               {/* Selectors */}
 
               <div className="p-5 sm:p-6">
+                {voicesError && (
+                  <div className="mb-5">
+                    <ErrorMessage
+                      message={voicesError}
+                      onClose={() => setVoicesError(null)}
+                    />
+                  </div>
+                )}
                 <div
                   className="
                     grid
@@ -628,17 +721,24 @@ function HomePage() {
                       languages={languages}
                       value={language}
                       onChange={handleLanguageChange}
-                      disabled={isLoading}
+                      disabled={isLoading || isVoicesLoading}
                     />
                   </div>
 
                   <div className="min-w-0">
+                    {isVoicesLoading && (
+                      <p className="mb-2 text-xs text-slate-500">
+                        Loading voices...
+                      </p>
+                    )}
                     <VoiceSelector
                       voices={filteredVoices}
                       value={voiceId}
                       onChange={setVoiceId}
                       disabled={
-                        !language || isLoading
+                        !language ||
+                        isLoading ||
+                        isVoicesLoading
                       }
                     />
                   </div>

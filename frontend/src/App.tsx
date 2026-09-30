@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import AboutDrawer from "./components/layout/AboutDrawer";
@@ -9,10 +9,23 @@ import HomePage from "./pages/HomePage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import TermsOfServicePage from "./pages/TermsOfServicePage";
 
+import { getVoices } from "./api/client";
+
 function App() {
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+
   const openAbout = useCallback(() => setIsAboutOpen(true), []);
   const closeAbout = useCallback(() => setIsAboutOpen(false), []);
+
+  useEffect(() => {
+    getVoices()
+      .then((voices) => {
+        console.log("VoiceFlow voices:", voices);
+      })
+      .catch((error) => {
+        console.error("VoiceFlow API error:", error);
+      });
+  }, []);
 
   return (
     <>
