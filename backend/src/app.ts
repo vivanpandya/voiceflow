@@ -1,5 +1,5 @@
 import express from "express";
-import helmet from "helmet";
+import { createRequire } from "node:module";
 import { demoAccess } from "./middleware/demo-access.middleware.js";
 import { corsMiddleware } from "./config/cors.js";
 import { API_PREFIX } from "./constants/app.js";
@@ -9,6 +9,9 @@ import { notFoundMiddleware } from "./middleware/not-found.middleware.js";
 import routes from "./routes/index.js";
 import { env } from "./config/env.js";
 import { isVercelIngress } from "./usage/client.js";
+
+const require = createRequire(import.meta.url);
+const helmet: typeof import("helmet").default = require("helmet");
 
 const app = express();
 if (isVercelIngress(env)) app.set("trust proxy", 1);
