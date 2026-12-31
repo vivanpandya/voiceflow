@@ -5,11 +5,15 @@
   "main": "dist/server.js",
   "type": "module",
   "scripts": {
+    "lint": "eslint .",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "type-check": "tsc --noEmit",
+    "type-check": "tsc --project tsconfig.check.json",
     "test": "vitest run",
+    "test:browser": "node --experimental-test-module-mocks tests/browser/smoke.mjs",
+    "test:redis:live": "node --experimental-test-module-mocks tests/live/redis.mjs",
+    "test:redis:local": "node --experimental-test-module-mocks tests/live/redis.mjs --local-redis",
     "test:watch": "vitest"
   },
   "keywords": [
@@ -22,12 +26,14 @@
   "author": "Vivan Pandya",
   "license": "MIT",
   "dependencies": {
-    "@google-cloud/text-to-speech": "^7.1.1",
+    "@soundtouchjs/core": "2.1.1",
+    "@upstash/redis": "^1.41.1",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.0",
     "helmet": "^8.3.0",
+    "wasm-media-encoders": "0.7.0",
     "zod": "^4.6.2"
   },
   "devDependencies": {

@@ -1,84 +1,18 @@
-import LegalPage, {
-  type LegalSection,
-} from "../components/legal/LegalPage";
+import LegalPage, { OperatorEmail } from "../components/legal/LegalPage";
 
-const sections: LegalSection[] = [
-  {
-    title: "Introduction",
-    content:
-      "This Privacy Policy describes how VoiceFlow may handle information when you use the service. The developer must update this policy with the applicable business identity, contact details and actual processing practices before production use.",
-  },
-  {
-    title: "Information We Collect",
-    content:
-      "VoiceFlow may receive text, voice configuration choices and related requests that you provide while using speech-generation features. The exact information collected depends on the features and services configured by the application.",
-  },
-  {
-    title: "How We Use Information",
-    content:
-      "Information provided through the workspace may be used to deliver requested speech generation, maintain the service and address support or security needs. Update this section if other uses are introduced.",
-  },
-  {
-    title: "Audio and Text Processing",
-    content:
-      "VoiceFlow may process text provided by the user for the purpose of generating speech. The exact storage and processing behavior depends on the services configured by the application.",
-  },
-  {
-    title: "Data Storage",
-    content:
-      "This application does not state a specific storage practice here. The developer must identify any databases, cloud storage, logs or other systems that retain personal information before publishing this policy.",
-  },
-  {
-    title: "Cookies and Local Storage",
-    content:
-      "VoiceFlow does not make a claim here about cookies or local storage. If these technologies are added, describe their purpose, duration and available user controls in this section.",
-  },
-  {
-    title: "Third-Party Services",
-    content:
-      "VoiceFlow may rely on third-party infrastructure or speech-generation providers depending on its configuration. Before production, list each relevant provider and link to its privacy information where appropriate.",
-  },
-  {
-    title: "Data Security",
-    content:
-      "Reasonable safeguards should be selected for the information the service processes. No security method is absolute, and this statement must be updated to accurately reflect the safeguards actually in place.",
-  },
-  {
-    title: "Data Retention",
-    content:
-      "Retention periods have not been specified for this application. Before production, define how long text, generated audio, account information, logs and backups are retained, if applicable.",
-  },
-  {
-    title: "User Rights",
-    content:
-      "Applicable laws may provide users with rights concerning their information, such as access, correction, deletion or objection. The developer should provide a verified contact method and procedures for handling requests.",
-  },
-  {
-    title: "Children's Privacy",
-    content:
-      "VoiceFlow is not described here as being directed to children. Before production, the developer must determine the intended audience and comply with any age-related requirements that apply.",
-  },
-  {
-    title: "Changes to This Privacy Policy",
-    content:
-      "This policy may change as the service evolves. Material updates should be communicated in a manner appropriate to the service and applicable law, with the effective date updated accordingly.",
-  },
-  {
-    title: "Contact",
-    content:
-      "Privacy questions should be sent to [insert privacy contact email or mailing address]. Replace this placeholder with an active, monitored contact method before production.",
-  },
+const sections = [
+  { title: "Who operates VoiceFlow", content: <>Vivan Pandya operates VoiceFlow as a personal internship assignment for learning, technical evaluation and portfolio demonstration. The demonstration is free, noncommercial and by invitation. For privacy questions, email <OperatorEmail />.</> },
+  { title: "From your draft to an MP3", content: "Typing and choosing a voice happen in your browser. When you select Generate Speech, your browser sends your passage, language, voice, speed, pitch, volume and adult acknowledgment to the VoiceFlow API. The API sends the passage, language instructions and voice choice to Google’s Gemini Developer API. VoiceFlow adjusts the returned audio in server memory and encodes an MP3 for your browser." },
+  { title: "Google’s unpaid service", content: <>Google may use submitted text and generated responses to improve its products and machine learning technology. Human reviewers may read, annotate or otherwise process content. Google describes a 55-day retention period for prompts, context and output for abuse monitoring. That period covers a specific purpose. Other processing follows Google’s terms. See the <a className="text-blue-300 underline" href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> and <a className="text-blue-300 underline" href="https://ai.google.dev/gemini-api/docs/usage-policies">abuse monitoring policy</a>.</> },
+  { title: "What to leave out", content: "Use text you have permission to share with these providers. Keep passwords, API keys, financial information, government identification numbers, private medical information, confidential business material and other personal or sensitive information out of your passage. VoiceFlow is intended for material you can share openly." },
+  { title: "Invitations, age and location", content: "Access is for invited adults aged 18 or older in approved regions. The operator distributes individual invitations privately and keeps their verification hashes available until access is withdrawn. Your browser presents your invitation to the web host and a short-lived access token to the API. Before synthesis, you confirm your age yourself. VoiceFlow does not ask for your birth date or identity documents. Both hosted services check a country code derived from your network address by Vercel. The unpaid demo excludes the European Economic Area, Switzerland and the United Kingdom." },
+  { title: "Hosting, usage limits and logs", content: "Vercel is the planned host for the website and API. Handling a request involves its network address, country information, method, path, status and timing. The API counts requests by IP-derived bucket in server memory over 15-minute windows. To limit shared synthesis usage, the API also derives a hashed identifier from your IP address or IPv6 network. Upstash Redis receives the identifier, time of admission, text byte count and estimated input-token allowance. It receives neither your passage nor your audio. A hashed identifier can still link requests." },
+  { title: "How long information is kept", content: "VoiceFlow processes passages and audio in memory and has no application archive for them. An accepted request drops ledger entries older than 24 hours and refreshes the ledger’s expiry. After 24 hours without an admission the entire key expires. Rejected requests do not extend it. Application failure logs record limited technical details such as method, status and error category. The hosting and service providers manage their own operational logs and retention. The Redis expiry does not set their retention periods." },
+  { title: "Your browser, cookies and downloads", content: "The draft, settings, age acknowledgment and audio player are held in page memory. The app releases its audio URL when replaced or when you leave the editor. Your downloaded MP3 stays wherever you save it. Its suggested filename uses words from the passage. VoiceFlow sets no application cookies, uses neither local storage nor session storage, and includes no advertising or analytics trackers. Your browser may remember HTTP sign-in credentials. Hosting security features can have their own cookie practices." },
+  { title: "Safeguards and your requests", content: <>VoiceFlow uses HTTPS for hosted connections, server-side access checks, restricted Redis permissions and limited failure logging. To ask about access, correction, deletion or another applicable privacy right, email <OperatorEmail /> with enough context to identify your request. Please leave passages, medical details and credentials out of the email. Vivan uses the sender address and message to handle requests received by email. Vivan can explain what the application holds and which provider controls other records. Requests concerning provider-controlled data are subject to that provider’s procedures and applicable law.</> },
+  { title: "Policy updates", content: "This page records the date of the latest revision. Review the current policy before submitting a passage, especially if the demonstration or its providers change." },
 ];
 
-function PrivacyPolicyPage() {
-  return (
-    <LegalPage
-      eyebrow="Legal"
-      title="Privacy Policy"
-      introduction="This page provides a transparent, adaptable framework for VoiceFlow's privacy practices. It must be customized to match the service actually offered."
-      sections={sections}
-    />
-  );
+export default function PrivacyPolicyPage() {
+  return <LegalPage eyebrow="VoiceFlow" title="Privacy Policy" introduction="What happens to your text, audio and access information when you take part in the VoiceFlow demonstration." sections={sections} />;
 }
-
-export default PrivacyPolicyPage;

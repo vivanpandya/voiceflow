@@ -1,18 +1,23 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 
 import { generateSpeechController } from "../controllers/tts.controller.js";
-import { ttsRateLimiter } from "../middleware/rate-limit.middleware.js";
+import { ttsAdmission } from "../middleware/tts-admission.middleware.js";
 import { validate } from "../middleware/validate.middleware.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import { generateTTSValidator } from "../validators/tts.validator.js";
 
-const router = Router();
+const requireAdultAcknowledgment: RequestHandler = (req, res, next) => {
+  if (req.get("X-VoiceFlow-Adult") !== "1") {
+    res.set("Cache-Control", "no-store").status(403).json({ success: false, message: "Confirm that you are at least 18 before generating speech." });
+    return;
+  }
+  next();
+};
 
-router.post(
-  "/",
-  ttsRateLimiter,
-  validate(generateTTSValidator),
-  asyncHandler(generateSpeechController)
-);
+export function createTtsRouter(admission: RequestHandler) {
+  const router = Router();
+  router.post("/", validate(generateTTSValidator), requireAdultAcknowledgment, admission, asyncHandler(generateSpeechController));
+  return router;
+}
 
-export default router;
+export default createTtsRouter(ttsAdmission);

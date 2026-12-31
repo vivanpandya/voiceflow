@@ -1,122 +1,71 @@
-import { useState } from "react";
-
+import { useEffect, useRef, useState } from "react";
 import { generateSpeech } from "../services/speech.service";
+import { getErrorMessage } from "../utils/getErrorMessage";
+import type { GenerateSpeechResponse, SpeechSettings } from "../types/speech.types";
+import type { Voice } from "../types/voice.types";
 
-import type {
-  GenerateSpeechResponse,
-  SpeechSettings,
-} from "../types/speech.types";
+const defaults: SpeechSettings = { rate: 1, pitch: 1, volume: 1 };
 
 function useSpeech() {
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [text, setText] = useState("");
-
   const [language, setLanguage] = useState("");
-
   const [voiceId, setVoiceId] = useState("");
+  const [settings, setSettings] = useState(defaults);
+  const [audio, setAudio] = useState<GenerateSpeechResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  const objectUrl = useRef("");
 
-  const [settings, setSettings] =
-    useState<SpeechSettings>({
-      rate: 1,
-      pitch: 1,
-      volume: 1,
-    });
+  useEffect(() => () => {
+    pending.current?.abort();
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+  }, []);
 
-  const [audio, setAudio] =
-    useState<GenerateSpeechResponse | null>(null);
+  function selectVoice(voice?: Voice) {
+    setVoiceId(voice?.id ?? "");
+    if (voice) setSettings(previous => ({
+      rate: voice.controls.rate ? previous.rate : 1,
+      pitch: voice.controls.pitch ? previous.pitch : 1,
+      volume: voice.controls.volume ? previous.volume : 1,
+    }));
+  }
 
-  const [isLoading, setIsLoading] =
-    useState(false);
-
-  const [error, setError] =
-    useState("");
-
-  const generate = async () => {
-    if (!text.trim()) {
-      setError("Please enter some text.");
-      return;
-    }
-
-    if (!language) {
-      setError("Please select a language.");
-      return;
-    }
-
-    if (!voiceId) {
-      setError("Please select a voice.");
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-      setError("");
-
-      const response = await generateSpeech({
-        text,
-        language,
-        voiceId,
-        settings,
-      });
-
-      setAudio(response);
-    } catch {
-      setError(
-        "Failed to generate speech. Please try again.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const clearError = () => {
+  async function generate(voice?: Voice) {
+    if (pending.current) return;
+    if (!text.trim()) return setError("Please enter some text.");
+    if (!language) return setError("Please select a language.");
+    if (!voice || voice.id !== voiceId || voice.language !== language) return setError("Please select an available voice.");
+    if (new TextEncoder().encode(text.trim()).length > voice.maxTextBytes) return setError("Text exceeds this voice's byte limit.");
+    const request = new AbortController();
+    pending.current = request;
+    setIsLoading(true);
     setError("");
-  };
-
-  const updateRate = (rate: number) => {
-    setSettings((previous) => ({
-      ...previous,
-      rate,
-    }));
-  };
-
-  const updatePitch = (pitch: number) => {
-    setSettings((previous) => ({
-      ...previous,
-      pitch,
-    }));
-  };
-
-  const updateVolume = (volume: number) => {
-    setSettings((previous) => ({
-      ...previous,
-      volume,
-    }));
-  };
+    try {
+      const result = await generateSpeech({ adultConfirmed, text: text.trim(), language, voiceId, settings }, request.signal);
+      if (request.signal.aborted) {
+        URL.revokeObjectURL(result.audioUrl);
+        return;
+      }
+      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+      objectUrl.current = result.audioUrl;
+      setAudio(result);
+    } catch (error) {
+      const message = await getErrorMessage(error);
+      if (!request.signal.aborted) setError(message);
+    } finally {
+      pending.current = null;
+      if (!request.signal.aborted) setIsLoading(false);
+    }
+  }
 
   return {
-    text,
-    setText,
-
-    language,
-    setLanguage,
-
-    voiceId,
-    setVoiceId,
-
-    settings,
-
-    audio,
-
-    isLoading,
-
-    error,
-
-    generate,
-
-    clearError,
-
-    updateRate,
-    updatePitch,
-    updateVolume,
+    adultConfirmed, setAdultConfirmed, text, setText, language, setLanguage, voiceId, selectVoice, settings,
+    audio, isLoading, error, generate, clearError: () => setError(""),
+    updateRate: (rate: number) => setSettings(previous => ({ ...previous, rate })),
+    updatePitch: (pitch: number) => setSettings(previous => ({ ...previous, pitch })),
+    updateVolume: (volume: number) => setSettings(previous => ({ ...previous, volume })),
   };
 }
 

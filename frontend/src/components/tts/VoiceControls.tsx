@@ -1,4 +1,7 @@
+import type { Voice } from "../../types/voice.types";
+
 interface VoiceControlsProps {
+  controls?: Voice["controls"];
   rate: number;
   pitch: number;
   volume: number;
@@ -9,6 +12,7 @@ interface VoiceControlsProps {
 }
 
 function VoiceControls({
+  controls,
   rate,
   pitch,
   volume,
@@ -21,10 +25,14 @@ function VoiceControls({
   const ratePercentage = ((rate - 0.5) / 1.5) * 100;
   const pitchPercentage = ((pitch - 0.5) / 1.5) * 100;
   const volumePercentage = volume * 100;
+  const volumeLabel = volume === 0 ? "Muted" : Math.round(volumePercentage) + "%";
 
   return (
     <div className="space-y-6">
 
+        {controls && Object.values(controls).some(enabled => !enabled) && (
+          <p className="text-xs text-slate-400" role="status">Unavailable for this voice: {Object.entries(controls).filter(([, enabled]) => !enabled).map(([name]) => name === "rate" ? "speed" : name).join(", ")}.</p>
+        )}
         {/* Speed */}
         <div>
           <div className="mb-3 flex items-center justify-between">
@@ -51,7 +59,7 @@ function VoiceControls({
             onChange={(event) =>
               onRateChange(Number(event.target.value))
             }
-            disabled={disabled}
+            disabled={disabled || !controls?.rate}
             className="voice-slider"
             style={
               {
@@ -87,7 +95,7 @@ function VoiceControls({
             onChange={(event) =>
               onPitchChange(Number(event.target.value))
             }
-            disabled={disabled}
+            disabled={disabled || !controls?.pitch}
             className="voice-slider"
             style={
               {
@@ -108,7 +116,7 @@ function VoiceControls({
             </label>
 
             <span className="text-sm font-medium text-slate-400">
-              {Math.round(volume * 100)}%
+              {volumeLabel}
             </span>
           </div>
 
@@ -119,11 +127,11 @@ function VoiceControls({
             max="1"
             step="0.1"
             value={volume}
-            aria-valuetext={`${Math.round(volume * 100)} percent volume`}
+            aria-valuetext={volumeLabel}
             onChange={(event) =>
               onVolumeChange(Number(event.target.value))
             }
-            disabled={disabled}
+            disabled={disabled || !controls?.volume}
             className="voice-slider"
             style={
               {

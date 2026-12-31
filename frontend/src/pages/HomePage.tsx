@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { Link } from "react-router-dom";
 import AudioPlayer from "../components/tts/AudioPlayer";
 import DownloadButton from "../components/tts/DownloadButton";
 import GenerateButton from "../components/tts/GenerateButton";
@@ -19,114 +20,17 @@ import type { Voice } from "../types/voice.types";
 
 import { getVoices } from "../api/client";
 
-import { formatFileName } from "../utils/formatFileName";
-
-/* =========================================================
-   LANGUAGE DATA
-   ========================================================= */
-
-const languageDisplayNames = new Intl.DisplayNames(["en"], {
-  type: "language",
-});
-
-const regionDisplayNames = new Intl.DisplayNames(["en"], {
-  type: "region",
-});
-
-const customLanguageNames: Record<string, string> = {
-  en: "English",
-  hi: "Hindi",
-  gu: "Gujarati",
-  mr: "Marathi",
-  bn: "Bengali",
-  ta: "Tamil",
-  te: "Telugu",
-  kn: "Kannada",
-  ml: "Malayalam",
-  pa: "Punjabi",
-  ur: "Urdu",
-  ne: "Nepali",
-  sa: "Sanskrit",
-
-  es: "Spanish",
-  fr: "French",
-  de: "German",
-  it: "Italian",
-  pt: "Portuguese",
-  nl: "Dutch",
-  ru: "Russian",
-  uk: "Ukrainian",
-  pl: "Polish",
-  cs: "Czech",
-  sv: "Swedish",
-  da: "Danish",
-  fi: "Finnish",
-  no: "Norwegian",
-  el: "Greek",
-  tr: "Turkish",
-
-  ar: "Arabic",
-  fa: "Persian",
-  he: "Hebrew",
-
-  ja: "Japanese",
-  ko: "Korean",
-  zh: "Chinese",
-  cmn: "Mandarin Chinese",
-  yue: "Cantonese",
-
-  id: "Indonesian",
-  ms: "Malay",
-  th: "Thai",
-  vi: "Vietnamese",
-  fil: "Filipino",
-
-  af: "Afrikaans",
-  am: "Amharic",
-  sw: "Swahili",
-  ro: "Romanian",
-  hu: "Hungarian",
-  bg: "Bulgarian",
-  ca: "Catalan",
-  et: "Estonian",
-  eu: "Basque",
-  gl: "Galician",
-  is: "Icelandic",
-  sk: "Slovak",
-  sl: "Slovenian",
-};
-
-const getLanguageName = (languageCode: string): string => {
-  const [languagePart, regionPart] = languageCode.split("-");
-
-  const languageName =
-    customLanguageNames[languagePart] ??
-    languageDisplayNames.of(languagePart) ??
-    languagePart;
-
-  if (!regionPart) {
-    return languageName;
-  }
-
-  const regionName = regionDisplayNames.of(regionPart);
-
-  if (!regionName) {
-    return languageName;
-  }
-
-  return `${languageName} (${regionName})`;
-};
-
-/* =========================================================
-   HOME PAGE
-   ========================================================= */
+import { countWords, getLanguages } from "../utils/languages";
+import { getErrorMessage } from "../utils/getErrorMessage";
 
 function HomePage() {
+  const [attempt, setAttempt] = useState(0);
   const [voices, setVoices] = useState<Voice[]>([]);
   const [isVoicesLoading, setIsVoicesLoading] = useState(true);
   const [voicesError, setVoicesError] = useState<string | null>(null);
 
   const {
+    adultConfirmed, setAdultConfirmed,
     text,
     setText,
 
@@ -134,7 +38,7 @@ function HomePage() {
     setLanguage,
 
     voiceId,
-    setVoiceId,
+    selectVoice,
 
     settings,
 
@@ -158,49 +62,34 @@ function HomePage() {
      ======================================================= */
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadVoices = async () => {
       try {
         setIsVoicesLoading(true);
         setVoicesError(null);
 
-        const availableVoices = await getVoices();
+        const availableVoices = await getVoices(controller.signal);
+        if (controller.signal.aborted) return;
+        if (!availableVoices.length) throw new Error("No voices are available. Please retry.");
 
         setVoices(availableVoices);
       } catch (error) {
-        console.error("Failed to load voices:", error);
-
-        setVoicesError(
-          error instanceof Error
-            ? error.message
-            : "Failed to load voices"
-        );
+        const message = await getErrorMessage(error);
+        if (!controller.signal.aborted) setVoicesError(message);
       } finally {
-        setIsVoicesLoading(false);
+        if (!controller.signal.aborted) setIsVoicesLoading(false);
       }
     };
 
-    loadVoices();
-  }, []);
+    void loadVoices();
+    return () => controller.abort();
+  }, [attempt]);
 
   /* =======================================================
      LANGUAGES
      ======================================================= */
 
-  const languages = useMemo<Language[]>(() => {
-    const uniqueLanguages = Array.from(
-      new Set(voices.map((voice) => voice.language)),
-    );
-
-    return uniqueLanguages
-      .filter(Boolean)
-      .map((code) => ({
-        code,
-        name: getLanguageName(code),
-      }))
-      .sort((a, b) =>
-        a.name.localeCompare(b.name),
-      );
-  }, [voices]);
+  const languages = useMemo<Language[]>(() => getLanguages(voices.map(voice => voice.language)), [voices]);
 
   /* =======================================================
      FILTER VOICES BY LANGUAGE
@@ -217,10 +106,10 @@ function HomePage() {
      ======================================================= */
 
   const selectedVoice = useMemo(() => {
-    return voices.find(
+    return filteredVoices.find(
       (voice) => voice.id === voiceId,
     );
-  }, [voices, voiceId]);
+  }, [filteredVoices, voiceId]);
 
   /* =======================================================
      SELECTED LANGUAGE
@@ -236,13 +125,9 @@ function HomePage() {
      WORD COUNT
      ======================================================= */
 
-  const wordCount = useMemo(() => {
-    if (!text.trim()) {
-      return 0;
-    }
-
-    return text.trim().split(/\s+/).length;
-  }, [text]);
+  const wordCount = useMemo(() => countWords(text, language), [text, language]);
+  const textBytes = new TextEncoder().encode(text.trim()).length;
+  const byteLimit = selectedVoice?.maxTextBytes ?? 3000;
 
   /* =======================================================
      ESTIMATED DURATION
@@ -253,13 +138,13 @@ function HomePage() {
       return 0;
     }
 
-    const wordsPerMinute = 150;
+    const wordsPerMinute = 150 * settings.rate;
 
     const seconds =
       (wordCount / wordsPerMinute) * 60;
 
     return Math.max(1, Math.round(seconds));
-  }, [wordCount]);
+  }, [wordCount, settings.rate]);
 
   const formattedDuration = useMemo(() => {
     const minutes = Math.floor(
@@ -281,7 +166,7 @@ function HomePage() {
     selectedLanguage: string,
   ) => {
     setLanguage(selectedLanguage);
-    setVoiceId("");
+    selectVoice();
   };
 
   /* =======================================================
@@ -289,9 +174,9 @@ function HomePage() {
      ======================================================= */
 
   const canGenerate =
-    Boolean(text.trim()) &&
+    adultConfirmed && Boolean(text.trim()) &&
     Boolean(language) &&
-    Boolean(voiceId);
+    Boolean(selectedVoice) && textBytes <= byteLimit;
 
   /* =======================================================
      RENDER
@@ -582,7 +467,7 @@ function HomePage() {
                       text-blue-400
                     "
                   >
-                    {text.length} / 5,000
+                    {Array.from(text).length} characters · {textBytes} / {byteLimit} bytes
                   </span>
                 </div>
               </div>
@@ -603,8 +488,15 @@ function HomePage() {
                     focus-within:shadow-[0_0_35px_rgba(59,130,246,0.06)]
                   "
                 >
+                  {textBytes > byteLimit && <p role="alert" className="px-3 pt-2 text-sm text-red-300">Shorten the text to {byteLimit} UTF-8 bytes for this voice.</p>}
+                  <p id="speech-disclosure" className="px-3 py-2 text-sm leading-relaxed text-slate-300">
+                    Generating speech sends your text to Google Gemini. On its Free Tier, Google may use text and audio to improve its products, and people may review them. Keep personal, sensitive and confidential information out of your passage.{" "}
+                    <Link className="text-blue-300 underline" to="/privacy">Privacy Policy</Link>{" · "}
+                    <Link className="text-blue-300 underline" to="/terms">Terms of Service</Link>
+                  </p>
                   <TextInput
                     value={text}
+                    disabled={isLoading}
                     onChange={setText}
                   />
                 </div>
@@ -705,8 +597,8 @@ function HomePage() {
                   <div className="mb-5">
                     <ErrorMessage
                       message={voicesError}
-                      onClose={() => setVoicesError(null)}
                     />
+                    <button className="mt-2 text-sm text-blue-300" onClick={() => setAttempt(n => n + 1)}>Retry loading voices</button>
                   </div>
                 )}
                 <div
@@ -734,7 +626,7 @@ function HomePage() {
                     <VoiceSelector
                       voices={filteredVoices}
                       value={voiceId}
-                      onChange={setVoiceId}
+                      onChange={id => selectVoice(filteredVoices.find(voice => voice.id === id))}
                       disabled={
                         !language ||
                         isLoading ||
@@ -803,7 +695,7 @@ function HomePage() {
                             text-slate-500
                           "
                         >
-                          {selectedVoice.gender} voice
+                          {selectedVoice.gender ?? "Selected"} voice
                         </p>
                       </div>
                     </div>
@@ -959,6 +851,7 @@ function HomePage() {
                     "
                   >
                     <AudioPlayer
+                      key={audio.audioUrl}
                       audioUrl={audio.audioUrl}
                     />
                   </div>
@@ -1063,6 +956,7 @@ function HomePage() {
 
               <div className="p-5 sm:p-6">
                 <VoiceControls
+                  controls={selectedVoice?.controls}
                   rate={settings.rate}
                   pitch={settings.pitch}
                   volume={settings.volume}
@@ -1251,7 +1145,7 @@ function HomePage() {
                       text-slate-300
                     "
                   >
-                    MP3 / 48 kHz
+                    MP3
                   </span>
                 </div>
 
@@ -1357,8 +1251,13 @@ function HomePage() {
 
               {/* Generate */}
 
+              <label className="mb-4 flex cursor-pointer items-start gap-3 text-sm text-slate-200">
+                <input type="checkbox" className="mt-1 accent-indigo-500" checked={adultConfirmed} onChange={event => setAdultConfirmed(event.target.checked)} />
+                <span>I confirm that I am 18 or older and accept the Terms of Service.</span>
+              </label>
+
               <GenerateButton
-                onClick={generate}
+                onClick={() => generate(selectedVoice)}
                 isLoading={isLoading}
                 disabled={!canGenerate}
               />
@@ -1369,10 +1268,7 @@ function HomePage() {
                 <div className="mt-3">
                   <DownloadButton
                     audioUrl={audio.audioUrl}
-                    fileName={
-                      audio.fileName ||
-                      formatFileName(text)
-                    }
+                    fileName={audio.fileName}
                   />
                 </div>
               )}

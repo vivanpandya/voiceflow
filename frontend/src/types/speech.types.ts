@@ -5,6 +5,7 @@ export interface SpeechSettings {
 }
 
 export interface GenerateSpeechRequest {
+  adultConfirmed: boolean;
   text: string;
   language: string;
   voiceId: string;
@@ -13,5 +14,5 @@ export interface GenerateSpeechRequest {
 
 export interface GenerateSpeechResponse {
   audioUrl: string;
-  fileName?: string;
+  fileName: string;
 }

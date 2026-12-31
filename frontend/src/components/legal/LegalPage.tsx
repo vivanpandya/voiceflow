@@ -1,9 +1,10 @@
 import { ArrowLeft, ShieldCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 export interface LegalSection {
   title: string;
-  content: string;
+  content: ReactNode;
 }
 
 interface LegalPageProps {
@@ -11,6 +12,10 @@ interface LegalPageProps {
   title: string;
   introduction: string;
   sections: LegalSection[];
+}
+
+export function OperatorEmail() {
+  return <a className="break-all text-blue-300 underline" href="mailto:vivan.pandya15@gmail.com">vivan.pandya15@gmail.com</a>;
 }
 
 function LegalPage({
@@ -45,27 +50,13 @@ function LegalPage({
           </p>
         </header>
 
-        <aside className="mt-7 rounded-2xl border border-amber-400/20 bg-amber-400/5 p-5">
-          <p className="text-sm font-semibold text-amber-200">
-            Customize before production
-          </p>
-          <p className="mt-2 text-sm leading-6 text-slate-400">
-            These terms are a neutral starting point, not legal advice. Replace
-            placeholders and confirm the final wording with a qualified legal
-            professional before publishing.
-          </p>
-        </aside>
-
         <div className="mt-7 space-y-4">
-          {sections.map((section, index) => (
+          {sections.map((section) => (
             <section
               key={section.title}
               className="rounded-2xl border border-slate-800 bg-slate-900/45 p-5 sm:p-6"
             >
-              <p className="text-[10px] font-semibold tracking-[0.18em] text-indigo-300">
-                {String(index + 1).padStart(2, "0")}
-              </p>
-              <h2 className="mt-2 text-lg font-semibold text-slate-100">
+              <h2 className="text-lg font-semibold text-slate-100">
                 {section.title}
               </h2>
               <p className="mt-3 text-sm leading-7 text-slate-400">
@@ -76,7 +67,7 @@ function LegalPage({
         </div>
 
         <p className="mt-8 text-center text-xs text-slate-500">
-          Last updated: [Customize before production]
+          Last updated <time dateTime="2026-12-31">31 December 2026</time>
         </p>
       </div>
     </main>

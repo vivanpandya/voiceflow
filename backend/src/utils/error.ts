@@ -5,7 +5,8 @@ export class AppError extends Error {
   constructor(
     message: string,
     statusCode: number = 500,
-    isOperational = true
+    isOperational = true,
+    public readonly retryAfter?: number
   ) {
     super(message);
 

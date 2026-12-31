@@ -24,3 +24,10 @@ coverage/
 # Temporary files
 *.tmp
 *.temp
+.env.*
+!.env.example
+.vercel/
+*.pem
+*.p12
+*service-account*.json
+application_default_credentials.json

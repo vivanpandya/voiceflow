@@ -41,6 +41,7 @@ function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
       return;
     }
 
+    const opener = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -54,6 +55,7 @@ function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      if (opener instanceof HTMLElement) opener.focus();
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen, onClose]);
@@ -63,6 +65,7 @@ function AboutDrawer({ isOpen, onClose }: AboutDrawerProps) {
       className={`fixed inset-0 z-100 transition-[visibility] duration-500 ${
         isOpen ? "visible" : "invisible"
       }`}
+      inert={!isOpen}
       aria-hidden={!isOpen}
     >
       <button

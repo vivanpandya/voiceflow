@@ -1,7 +1,4 @@
-interface Language {
-  code: string;
-  name: string;
-}
+import type { Language } from "../../types/language.types";
 
 interface LanguageSelectorProps {
   languages: Language[];

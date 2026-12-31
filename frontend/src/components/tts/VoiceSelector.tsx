@@ -1,9 +1,4 @@
-interface Voice {
-  id: string;
-  name: string;
-  language: string;
-  gender?: string;
-}
+import type { Voice } from "../../types/voice.types";
 
 interface VoiceSelectorProps {
   voices: Voice[];

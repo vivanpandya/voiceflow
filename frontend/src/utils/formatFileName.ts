@@ -1,13 +1,5 @@
-export function formatFileName(
-  text: string,
-  extension = "mp3",
-): string {
-  const cleanText = text
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-zA-Z0-9-]/g, "")
-    .toLowerCase()
-    .slice(0, 40);
-
-  return `${cleanText || "voiceflow-audio"}.${extension}`;
+export function formatFileName(text: string): string {
+  const slug = Array.from(text.normalize("NFC").trim().toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, "-")).slice(0, 40).join("").replace(/^-+|-+$/g, "");
+  return slug ? "voiceflow-" + slug + ".mp3" : "voiceflow-audio.mp3";
 }

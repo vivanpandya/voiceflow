@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Pause,
   Play,
@@ -31,18 +31,7 @@ function AudioPlayer({
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
 
-  useEffect(() => {
-    const audio = audioRef.current;
-
-    if (!audio) return;
-
-    audio.pause();
-    audio.currentTime = 0;
-
-    setIsPlaying(false);
-    setCurrentTime(0);
-    setDuration(0);
-  }, [audioUrl]);
+  const [playbackError, setPlaybackError] = useState("");
 
   const handlePlayPause = async () => {
     const audio = audioRef.current;
@@ -56,9 +45,11 @@ function AudioPlayer({
     }
 
     try {
+      setPlaybackError("");
       await audio.play();
       setIsPlaying(true);
     } catch {
+      setPlaybackError("Could not play this MP3. Try generating it again.");
       setIsPlaying(false);
     }
   };
@@ -76,7 +67,7 @@ function AudioPlayer({
 
     if (!audio) return;
 
-    setDuration(audio.duration);
+    setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
   };
 
   const handleSeek = (
@@ -125,11 +116,14 @@ function AudioPlayer({
 
   return (
     <div className="p-1 sm:p-2">
+      {playbackError && <p role="alert" className="text-sm text-red-300">{playbackError}</p>}
       <audio
         ref={audioRef}
         src={audioUrl}
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
+        onError={() => { setIsPlaying(false); setPlaybackError("Could not decode this audio."); }}
+        onPause={() => setIsPlaying(false)}
         onEnded={() => setIsPlaying(false)}
       />
 

@@ -1,79 +1,17 @@
-import LegalPage, {
-  type LegalSection,
-} from "../components/legal/LegalPage";
+import LegalPage, { OperatorEmail } from "../components/legal/LegalPage";
+import { Link } from "react-router-dom";
 
-const sections: LegalSection[] = [
-  {
-    title: "Acceptance of Terms",
-    content:
-      "By accessing or using VoiceFlow, you agree to these Terms of Service. The developer must identify the legal entity operating the service and update these terms to comply with applicable law before production use.",
-  },
-  {
-    title: "Description of the Service",
-    content:
-      "VoiceFlow provides a workspace intended to help users configure and generate speech from written text. Available features may change depending on the application's configuration.",
-  },
-  {
-    title: "Acceptable Use",
-    content:
-      "You must use the service lawfully and must not use it to violate rights, circumvent safeguards, distribute harmful material or interfere with the service or other users.",
-  },
-  {
-    title: "User Responsibilities",
-    content:
-      "You are responsible for the text and instructions you submit, the way you use generated audio, and ensuring that your use complies with applicable laws and any permissions required for your content.",
-  },
-  {
-    title: "Generated Content",
-    content:
-      "Generated audio may be affected by the source text, selected settings and configured providers. Before relying on generated output, review it for accuracy, suitability and any required permissions.",
-  },
-  {
-    title: "Intellectual Property",
-    content:
-      "Ownership and licensing terms for the application, user input and generated output must be specified by the developer before production. Do not assume that generated output is free of third-party rights.",
-  },
-  {
-    title: "Third-Party Services",
-    content:
-      "VoiceFlow may use third-party services depending on its configuration. Their separate terms, policies and technical limitations may apply to relevant parts of the service.",
-  },
-  {
-    title: "Service Availability",
-    content:
-      "The service may be changed, interrupted or unavailable at times due to maintenance, provider dependencies or other circumstances. Any commitments on availability should be stated only if they are actually offered.",
-  },
-  {
-    title: "Disclaimer",
-    content:
-      "To the extent permitted by law, the developer should define the applicable disclaimers for the service. This template does not make a specific warranty or disclaimer on the developer's behalf.",
-  },
-  {
-    title: "Limitation of Liability",
-    content:
-      "Any limitation of liability must be tailored to the applicable law, business model and service risks. The developer should obtain legal review before inserting final limitation language.",
-  },
-  {
-    title: "Changes to the Terms",
-    content:
-      "These terms may be updated as the service evolves. Material changes should be communicated in a manner appropriate to the service and applicable law, with the effective date updated accordingly.",
-  },
-  {
-    title: "Contact",
-    content:
-      "Questions about these terms should be sent to [insert legal contact email or mailing address]. Replace this placeholder with an active, monitored contact method before production.",
-  },
+const sections = [
+  { title: "Taking part", content: <>These terms apply to Vivan Pandya’s personal VoiceFlow internship assignment for learning, technical evaluation and portfolio demonstration. This controlled, noncommercial demo has no subscription or user charge. Review these terms and the <Link className="text-blue-300 underline" to="/privacy">Privacy Policy</Link> before generating speech. By confirming the acknowledgment and submitting a passage, you accept these terms.</> },
+  { title: "Who may use the demo", content: "You must be invited, be at least 18 years old and use the service from an approved region. Keep your invitation private. Do not share access or try to evade location, age, access or quota restrictions. The unpaid service excludes users in the European Economic Area, Switzerland and the United Kingdom. An invitation or an age declaration alone does not establish regional eligibility." },
+  { title: "Your text and intellectual property", content: "Submit only text you own or have permission to use and share with the service providers. You retain your existing rights in your text. By submitting it, you authorize the processing described in the Privacy Policy, including transmission to Gemini to generate speech. You are responsible for checking the rights and permissions needed to distribute a recording. Generation does not establish an exclusive right to the output." },
+  { title: "Acceptable use", content: "Use VoiceFlow for lawful evaluation. Do not submit personal, confidential or sensitive material, even in a test. Do not use the service for fraud, harassment, abuse, deceptive impersonation, unlawful activity or infringement of another person’s rights. Do not misrepresent generated speech as a real person’s recording." },
+  { title: "Review generated audio", content: "AI-generated speech can change, add or omit words, mispronounce names and numbers, or convey an unintended tone. Listen to the recording before relying on or sharing it, and identify it as AI-generated. Keep decisions affecting health, safety or other important interests outside this demonstration." },
+  { title: "Limits and service availability", content: "Access depends on Google Gemini speech processing, Vercel hosting and Upstash Redis usage protection. Requests share a small quota. An admitted request may consume capacity even if generation later fails. Follow retry guidance. Vivan may restrict, suspend or end the demonstration for misuse, provider changes, quota exhaustion, maintenance or loss of eligibility. Continuous access and a particular audio result are not guaranteed." },
+  { title: "Warranties and responsibility", content: "The demonstration is provided as available. To the extent permitted by applicable law, Vivan gives no warranty of accuracy or suitability for a particular purpose and limits responsibility for indirect losses arising from reliance on generated audio. Mandatory consumer and privacy rights and any liability that the law requires continue to apply." },
+  { title: "Changes and contact", content: <>Features and terms may change as this evaluation progresses. The latest revision date appears on this page. Contact Vivan Pandya at <OperatorEmail /> to ask about the terms, report misuse or request that an invitation be withdrawn.</> },
 ];
 
-function TermsOfServicePage() {
-  return (
-    <LegalPage
-      eyebrow="Legal"
-      title="Terms of Service"
-      introduction="These terms provide a neutral starting point for using VoiceFlow. They must be reviewed and customized to reflect the actual service, business and jurisdiction before publication."
-      sections={sections}
-    />
-  );
+export default function TermsOfServicePage() {
+  return <LegalPage eyebrow="VoiceFlow" title="Terms of Service" introduction="The conditions for taking part in the invited adult evaluation and using its generated speech." sections={sections} />;
 }
-
-export default TermsOfServicePage;

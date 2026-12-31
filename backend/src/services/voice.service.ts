@@ -1,9 +1,3 @@
-import type { Voice } from "../types/voice.js";
+import { catalog } from "../providers/tts/voice-profile.js";
 
-import { GoogleTTSProvider } from "../providers/tts/google-tts.provider.js";
-
-const ttsProvider = new GoogleTTSProvider();
-
-export const getAvailableVoices = async (): Promise<Voice[]> => {
-  return ttsProvider.getAvailableVoices();
-};
+export const getAvailableVoices = async () => catalog;

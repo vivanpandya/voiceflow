@@ -8,6 +8,9 @@ const { mockGenerateSpeech } = vi.hoisted(() => ({
 vi.mock("../../src/services/tts.service.js", () => ({
   generateSpeech: mockGenerateSpeech,
 }));
+vi.mock("../../src/services/voice.service.js", () => ({
+  getAvailableVoices: () => [{ id: "Kore", language: "en-US" }],
+}));
 import app from "../../src/app.js";
 
 describe("POST /api/tts", () => {
@@ -18,11 +21,11 @@ describe("POST /api/tts", () => {
     });
 
     const response = await request(app)
-      .post("/api/tts")
+      .post("/api/tts").set("X-VoiceFlow-Adult", "1")
       .send({
         text: "Hello from VoiceFlow",
         language: "en-US",
-        voice: "en-US-Standard-C",
+        voice: "Kore",
         rate: 1,
         pitch: 1,
         volume: 1,
@@ -35,7 +38,7 @@ describe("POST /api/tts", () => {
     expect(mockGenerateSpeech).toHaveBeenCalledWith({
       text: "Hello from VoiceFlow",
       language: "en-US",
-      voice: "en-US-Standard-C",
+      voice: "Kore",
       rate: 1,
       pitch: 1,
       volume: 1,
@@ -44,11 +47,11 @@ describe("POST /api/tts", () => {
 
   it("should reject an empty text", async () => {
     const response = await request(app)
-      .post("/api/tts")
+      .post("/api/tts").set("X-VoiceFlow-Adult", "1")
       .send({
         text: "",
         language: "en-US",
-        voice: "en-US-Standard-C",
+        voice: "Kore",
         rate: 1,
         pitch: 1,
         volume: 1,
@@ -61,11 +64,11 @@ describe("POST /api/tts", () => {
 
   it("should reject an invalid rate", async () => {
     const response = await request(app)
-      .post("/api/tts")
+      .post("/api/tts").set("X-VoiceFlow-Adult", "1")
       .send({
         text: "Hello from VoiceFlow",
         language: "en-US",
-        voice: "en-US-Standard-C",
+        voice: "Kore",
         rate: 3,
         pitch: 1,
         volume: 1,
@@ -78,11 +81,11 @@ describe("POST /api/tts", () => {
 
   it("should reject an invalid volume", async () => {
     const response = await request(app)
-      .post("/api/tts")
+      .post("/api/tts").set("X-VoiceFlow-Adult", "1")
       .send({
         text: "Hello from VoiceFlow",
         language: "en-US",
-        voice: "en-US-Standard-C",
+        voice: "Kore",
         rate: 1,
         pitch: 1,
         volume: 2,

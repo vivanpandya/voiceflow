@@ -8,7 +8,6 @@ export interface TTSRequest {
 }
 
 export interface TTSResponse {
-  audioUrl?: string;
-  audioBuffer?: Buffer;
-  contentType: string;
+  audioBuffer: Buffer;
+  contentType: "audio/mpeg";
 }

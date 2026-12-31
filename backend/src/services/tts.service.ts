@@ -1,14 +1,4 @@
-import type {
-  TTSRequest,
-  TTSResponse,
-} from "../types/tts.js";
+import { geminiTTSProvider } from "../providers/tts/gemini-tts.provider.js";
+import type { TTSRequest } from "../types/tts.js";
 
-import { GoogleTTSProvider } from "../providers/tts/google-tts.provider.js";
-
-const ttsProvider = new GoogleTTSProvider();
-
-export const generateSpeech = async (
-  request: TTSRequest
-): Promise<TTSResponse> => {
-  return ttsProvider.generateSpeech(request);
-};
+export const generateSpeech = (request: TTSRequest) => geminiTTSProvider.generateSpeech(request);

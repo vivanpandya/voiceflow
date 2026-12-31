@@ -5,7 +5,9 @@ export const generateTTSValidator = z.object({
     .string()
     .trim()
     .min(1, "Text is required")
-    .max(5000, "Text must not exceed 5000 characters"),
+    .max(5000, "Text must not exceed 5000 characters")
+    .refine(value => !/\p{Surrogate}/u.test(value) && Array.from(value).every(char =>
+      char.charCodeAt(0) >= 32 || ["\n", "\t", "\r"].includes(char)), "Invalid text characters"),
 
   language: z
     .string()

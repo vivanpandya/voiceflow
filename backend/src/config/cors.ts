@@ -1,30 +1,15 @@
 import cors from "cors";
+import { env } from "./env.js";
+import { AppError } from "../utils/error.js";
 
-const allowedOrigins = [
-  "http://localhost:5173",
-];
+const originAllowed = new URL(env.FRONTEND_URL ?? "http://localhost:5173").origin;
 
 export const corsMiddleware = cors({
-  origin: (origin, callback) => {
-    // Allow requests without an origin
-    // (Postman, server-to-server requests, etc.)
-    if (!origin) {
-      return callback(null, true);
-    }
-
-    if (allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-
-    return callback(new Error("Not allowed by CORS"));
+  origin(origin, callback) {
+    if (!origin || origin === originAllowed) return callback(null, true);
+    callback(new AppError("Origin is not allowed", 403));
   },
-
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-  ],
-
-  credentials: true,
+  methods: ["GET", "POST", "OPTIONS"],
+  exposedHeaders: ["Retry-After", "Content-Disposition"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-VoiceFlow-Adult"],
 });

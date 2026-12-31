@@ -9,13 +9,14 @@ export const generateSpeechController = async (
 ) => {
   const audio = await generateSpeech(req.body);
 
-  if (!audio.audioBuffer) {
+  if (!audio.audioBuffer?.length) {
     return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
       success: false,
       message: "Audio generation failed",
     });
   }
 
+  res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("Content-Type", audio.contentType);
   res.setHeader(
     "Content-Disposition",

@@ -18,6 +18,7 @@ function TextInput({
       </label>
       <textarea
         id="text-input"
+        aria-describedby="speech-disclosure"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         maxLength={maxLength}
