@@ -1,61 +1,137 @@
 # VoiceFlow API
 
-Express exports `src/app.ts` for Vercel and starts its local listener from `src/server.ts`. On hosted stages the API checks admission to the invited demo before parsing route bodies. The TTS route validates the request, checks a static catalog, reserves capacity and invokes a single Gemini Developer API provider. The service uses Node fetch with a server-only API key in the `x-goog-api-key` header. The model and HTTPS origin are fixed. Requests carry the language instructions and passage in separate text parts, one prebuilt voice and an audio-only response modality. No tools, synthesis retries or alternate model are configured.
+Express and TypeScript backend for multilingual Gemini speech synthesis, distributed quota admission and in-memory MP3 encoding. Designed for a controlled, non-commercial evaluation using free-tier services. Hosted acceptance remains pending.
+
+[Project overview](../README.md) · [Frontend guide](../frontend/README.md) · [Production audit](../PRODUCTION_AUDIT.md)
+
+## Architecture
+
+```mermaid
+flowchart TD
+  C[Invited web client] --> A[Express app]
+  A --> S[Access and ingress checks]
+  S --> V[Request and voice validation]
+  V --> Q[Atomic quota admission]
+  Q <--> R[(Upstash Redis)]
+  Q --> G[Gemini provider]
+  G --> W[WAV or PCM validation]
+  W --> P[Rate pitch and volume processing]
+  P --> M[WASM MP3 encoding]
+  M --> C
+```
+
+| Module | Responsibility |
+| --- | --- |
+| `src/app.ts` | Exported Express application |
+| `src/config/` | Environment and CORS policy |
+| `src/routes/` | API routes |
+| `src/middleware/` | Access, admission, rate limits and error handling |
+| `src/security/` | Shared demo access policy |
+| `src/controllers/` and `src/services/` | Request orchestration |
+| `src/providers/tts/` | Gemini transport, request construction, voice profiles and audio processing |
+| `src/usage/` | Shared budget and Redis adapter |
+| `src/validators/` | Input validation |
+| `tests/` | Unit, integration, browser and Redis verification |
+
+## Local setup
+
+Use Node 22.13+ in the 22.x line. From `backend/`:
+
+```powershell
+npm ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+npm run dev
+```
+
+Default local base URL: `http://localhost:5000/api`. Live synthesis is disabled by default; local health and catalog do not require live Gemini. Use the offline browser fixture for end-to-end testing.
 
 ## Configuration
 
-| Variable | Use |
+The checked-in `.env.example` and environment validator are authoritative.
+
+| Variable | Purpose |
 | --- | --- |
-| `NODE_ENV`, `PORT`, `FRONTEND_URL` | Deployment mode, local port (5000 default) and one browser origin. HTTPS is required in production. |
-| `GEMINI_TTS_MODEL` | Only `gemini-3.8-flash-tts` is accepted. |
-| `GEMINI_LIVE`, `GEMINI_API_KEY` | Live defaults to false. Only Vercel Production with Redis and the server-side Gemini key may opt in. Keep preview and local keys out of deployment scope. |
-| `GEMINI_ALLOWED_COUNTRIES` | Required for hosted access. Set the same reviewed uppercase subset, e.g. `IN`, on the web proxy and API. The compiled list excludes unsupported regions and the EEA, UK and Switzerland. Empty or invalid policies close access. |
-| `DEMO_SESSION_KEY` | Private 32 random bytes encoded as 64 lowercase hex characters, shared with the web proxy for this stage. Use separate keys per environment. The API never needs individual invite codes or hashes. |
-| `RATE_LIMIT_STORE` | Explicit `memory` for local/tests. Production and hosted Preview require `redis`. |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | HTTPS Redis REST origin and stage-scoped private bearer. No credentials in URL. |
+| `NODE_ENV`, `PORT` | Runtime and local port |
+| `FRONTEND_URL` | Exact paired frontend origin |
+| `RATE_LIMIT_STORE` | Hosted value `redis` |
+| `UPSTASH_REDIS_REST_URL` | REST endpoint |
+| `UPSTASH_REDIS_REST_TOKEN` | Restricted stage credential |
+| `GEMINI_API_KEY` | Dedicated unbilled project key; Production only |
+| `GEMINI_TTS_MODEL` | `gemini-3.8-flash-tts` |
+| `GEMINI_LIVE` | Initially `false` |
+| `GEMINI_ALLOWED_COUNTRIES` | Reviewed uppercase country codes |
+| `DEMO_SESSION_KEY` | Matching private stage signing key, 32 bytes in lowercase hex |
 
-Use [.env.example](.env.example) for first setup. The maintained deployment procedure includes per-environment bindings. [Vercel configuration](../README.md#manual-vercel-configuration)
+Vercel supplies `VERCEL` and `VERCEL_ENV`. Never commit credentials or assign Production secrets to Preview. Do not enable billing.
 
-## Hosted access
+## API contract
 
-Every hosted `/api` handler, including health, validates Vercel’s country and a signed bearer scoped to the paired web origin and deployment stage. A missing, invalid or expired ticket returns 401. A disallowed or missing country returns 403. Unavailable hosting configuration fails closed. Requests carrying only an Origin do not grant access. CORS preflights disclose the allowed methods and headers. On loopback in offline development and tests, the app permits local catalog use. Keep the local listener private.
-
-`POST /api/tts` requires `X-VoiceFlow-Adult: 1` after a participant explicitly acknowledges being at least 18 and accepts the terms. The server rejects a valid speech submission lacking this declaration before Redis or provider access. This records a declaration for the request only. The operator manages invitations and chooses eligible adult reviewers. Preview always keeps the live provider disabled. [Invitation and revocation](../frontend/README.md#inviting-and-removing-a-participant)
-
-## Quota accounting
-
-| Scope | Rolling budget | Reason |
+| Method | Route | Response |
 | --- | --- | --- |
-| Shared project | 2 attempts per minute, 8 per 24 hours | Leaves headroom under the operator's reported 3 RPM and 10 RPD. |
-| Shared project | 8,000 estimated input-token units per minute | Below the operator's 10,000 TPM. Charge the byte length of the complete serialized request, including JSON escaping, voice, instructions and transcript, plus 256 units for framing. This deliberately conservative estimate can reject a request Gemini would accept. |
-| Shared project | 16,000 input text bytes per day | Separate UTF-8 volume ceiling. `GEMINI_DAILY_BYTES` can lower it. |
-| Client | 2 per 15 minutes, 3 per 24 hours | Fair share of the small daily allocation. `GEMINI_IP_SHORT_MAX` and `GEMINI_IP_DAILY_MAX` can only lower the defaults. |
+| GET | `/api` | API identity |
+| GET | `/api/health` | Process liveness, not provider readiness |
+| GET | `/api/voices` | JSON catalog; optional `language` filter |
+| POST | `/api/tts` | Binary MP3 or JSON error |
 
-Token units are an estimate, never actual usage returned by Google's tokenizer. An additional token-count API call would introduce an external dependency, latency and quota uncertainty. Gemini enforces its own limits per project across all keys. Different API keys, additional apps and direct scripts can consume the same quota. Dedicate the project, disable other live consumers, and recheck the dashboard before enabling the flag. Preview and development cannot send live requests. [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
+Hosted endpoints require a short-lived bearer issued by the paired web workspace. Synthesis additionally requires `X-VoiceFlow-Adult: 1`.
 
-The general per-instance API cap is 100 requests per IP per 15 minutes. A valid TTS request additionally requires one confirmed atomic Redis reservation. The script runs `TIME` and `GET`, then one `SET ... PX` on acceptance. It uses only `voiceflow:tts:v1:production` for live traffic with the existing ACL `~voiceflow:tts:v1:production -@all +eval +time +get +set`. Entries record time, hashed client bucket, bytes and token estimate. Old three-column rows consume full token headroom for their first minute. Drain earlier revisions before enabling the migrated release. Expired entries are pruned on admission and the key expires 24 hours after the last accepted reservation. Rejection leaves the ledger and expiry intact. A timeout or ambiguous result retains any committed reservation. Each upstream attempt counts even when it fails. Keep eviction off and use the same database, key and policy on every live instance.
+```json
+{"text":"Good morning.","language":"en-US","voice":"Kore","rate":1,"pitch":1,"volume":1}
+```
 
-Direct local connections use the socket peer. Production uses a single Vercel ingress address, normalizes mapped IPv4 and groups native IPv6 at /56. Missing or ambiguous forwarded addresses fail closed. NAT can group different callers. Restrict direct API access as well as the UI. CORS and hashed IP buckets do not authenticate a person. [Vercel headers](https://vercel.com/docs/headers/request-headers)
+Text is limited to 3,000 trimmed UTF-8 bytes and 5,000 UTF-16 code units. Locales: `en-US`, `hi-IN`, `gu-IN`, `de-DE`. Voices: Kore, Puck, Charon, Zephyr, Leda and Fenrir. Rate and pitch: 0.5–2; volume: 0–1. Success uses `audio/mpeg`, inline filename and private no-store caching. Errors use JSON; respect `Retry-After` when supplied.
+
+## Distributed admission
+
+Latest reported application ceilings (rolling windows):
+
+| Scope | Ceiling |
+| --- | ---: |
+| Shared attempts per minute | 2 |
+| Shared attempts per day | 8 |
+| Shared estimated input-token units per minute | 8,000 |
+| Shared input bytes per day | 16,000 |
+| Client attempts per 15 minutes | 2 |
+| Client attempts per day | 3 |
+
+These are application limits, not provider quota guarantees. Confirm effective AI Studio quotas before activation. Redis reserves capacity atomically before provider synthesis. Accepted attempts count even if synthesis fails. Rejections do not extend the ledger expiry. The ledger expires after 24 hours without an accepted reservation. Redis failures must fail closed.
+
+```mermaid
+flowchart TD
+  A[Validated request] --> B[Redis atomic reservation]
+  B --> C{Decision}
+  C -->|Accepted| D[Provider attempt]
+  C -->|Exhausted| E[429 and retry guidance]
+  C -->|Unavailable| F[503 fail closed]
+  D --> G[Encode MP3 or return error]
+```
+
+The previously verified Production ACL identity was scoped to `voiceflow:tts:v1:production` with EVAL, TIME, GET and SET permissions. Verify the actual deployed binding; do not broaden permissions. Keep isolated test keys and Preview credentials separate.
 
 ## Audio and privacy
 
-Successful Gemini responses must contain a complete audio candidate with canonical base64. The decoder validates RIFF sizes, PCM format, sample rate, channel count, data boundaries and metadata padding. It also accepts the documented mono 24 kHz signed 16-bit little-endian Gemini PCM format. Input is bounded to 90 seconds, with a bounded JSON stream and metadata allowance. Pitch uses resampling, with WSOLA time scaling to control duration independently. Gain is linear, with true silence at zero. LAME WebAssembly encodes 24 kHz, mono, 96 kb/s MPEG Layer III in bounded blocks. Slowest speed yields about 2.17 MB at 180 seconds. Processing uses memory, with two active provider jobs per instance. Original container metadata, including a signed C2PA manifest, does not transfer to the MP3 derivative. Treat and label downloads as AI-generated.
+Gemini returns audio that is validated and transformed in server memory before genuine MP3 encoding. Speed, pitch and volume are applied locally. The derivative MP3 does not retain original WAV signed metadata. Passages and audio have no application archive. Redis stores admission time, hashed IP-derived identifier, byte count and estimated token cost, not text or audio. Third-party logs and retention are separate. Do not submit confidential or sensitive content. See the [Gemini terms](https://ai.google.dev/gemini-api/terms).
 
-The editor and audio converter use memory. VoiceFlow does not archive passages or audio. An admitted live request sends text, language instructions and voice choice to Gemini. Speed, pitch and volume are applied locally on the API. The general 15-minute API throttle uses an IP-derived bucket in process memory. The shared Redis reservation stores only the timestamp, hashed IP bucket, UTF-8 byte count and estimated token cost. Rejected reservations leave its expiry intact. Application failure logs omit bodies, audio and credential values. Keep request headers, payloads, response bodies and invite codes out of host logging and log drains.
+## Verification
 
-Google’s unpaid-service terms cover product improvement and potential human review. Google's 55-day abuse-monitoring retention covers a particular purpose. Hosting and provider logs follow separate policies. Vivan Pandya handles privacy questions at vivan.pandya15@gmail.com. Confirm deployed logging and the rights-request workflow before publication. [Abuse monitoring](https://ai.google.dev/gemini-api/docs/usage-policies) · [Privacy Policy](../frontend/src/pages/PrivacyPolicyPage.tsx) · [Gemini data terms](https://ai.google.dev/gemini-api/terms)
+```powershell
+npm ci
+npm run type-check
+npm run lint
+npm test
+npm run build
+npm audit
+npm audit --omit=dev
+npm run test:browser
+npm run test:redis:local
+```
 
-## Verification and troubleshooting
+Browser checks require Playwright and Chromium; Redis checks require disposable Docker Redis 7. The latest reported results are 192 backend tests across 14 files, no failures or skips, successful type checking, lint, builds and dependency audits. Browser and local Redis tests used synthetic responses, not live Gemini.
 
-Run both package gate sets and the offline browser and Redis suites from the [repository guide](../README.md#verification). The live Redis command `npm run test:redis:live -- --confirm-live-redis` needs separate approval for short-lived writes, a **test** credential restricted to `voiceflow:tts:v1:test:live:*`, and permission for TTL/existence assertions. The local Docker variant uses no hosted credentials. Historical hosted verification and the migration evidence are recorded in the [production audit](../PRODUCTION_AUDIT.md).
+## Vercel deployment and operations
 
-| Response | Check |
-| --- | --- |
-| 400 / 413 | Valid UTF-8 passage, voice/locale pair, settings, body and byte cap |
-| 401 | Open the invited web workspace to obtain a current ticket for this exact stage and origin. |
-| 403 | Check the exact CORS origin, Vercel-provided country and explicit adult acknowledgment. |
-| 422 | Shorten or revise the passage after a safety block or audio-duration limit |
-| 429 | Observe exposed `Retry-After` in seconds. Application windows, other project consumers and Gemini capacity all matter. Never automatically resubmit. |
-| 502 | Invalid or incomplete provider data, format or response |
-| 503 | Disabled environment, invalid provider credential, unavailable provider or unconfirmed Redis reservation. Check secret bindings privately and health independently. |
-| 504 | Upstream deadline is 90 seconds. Use a shorter passage and retry only by choice. |
+Use the planned `voiceflow-api` project, root `backend`, Express preset, Node 22.x, `npm ci`, default build/output overrides, Fluid Compute and at least 120 seconds function duration within Hobby limits. Bind exact origins, private stage keys, reviewed countries and restricted Redis credentials. Keep `GEMINI_LIVE=false` and omit the Gemini key from Preview. Verify every alias, trusted ingress, direct API rejection, shared admission across instances, cold-start MP3 encoding and logs before authorizing a live test.
+
+For quota exhaustion, wait for the reported retry window. For Redis failure, inspect binding and ACL without printing secrets. For origin or authorization failure, verify stage, exact origin, ticket expiry and trusted country. For an incident, disable live synthesis, apply the disabled configuration to every serving release and retire old revisions. Never bypass quota or access checks to restore service.
+
+Official references: [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [Gemini billing](https://ai.google.dev/gemini-api/docs/billing), [Upstash pricing](https://upstash.com/pricing/redis), [Vercel Express](https://vercel.com/docs/frameworks/backend/express).

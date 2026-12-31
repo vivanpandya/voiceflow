@@ -29,3 +29,92 @@ After publication and configuration approval, Vivan Pandya invites only known el
 5. Verify the trusted ingress, permitted and denied requests, legal deep links, assets, stale tickets and all serving aliases on authorized staging. Monitor requests without logging secrets. A localhost browser pass establishes application behavior. Vercel’s deployed routing, caching and env bindings still need verification. [Vercel routing middleware](https://vercel.com/docs/routing-middleware/getting-started) · [Vercel geolocation header](https://vercel.com/docs/headers/request-headers)
 
 See the [repository guide](../README.md) for backend setup, Vercel configuration, browser tests and license information.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  U[Invited adult] --> P[Web proxy: invitation and country]
+  P --> R[React Router]
+  R --> H[HomePage]
+  R --> L[Privacy and Terms]
+  H --> S[useSpeech]
+  H --> C[TextInput and voice controls]
+  S --> A[API client]
+  A --> T[Same-origin session endpoint]
+  A --> B[Express API]
+  B --> M[MP3 Blob]
+  M --> O[AudioPlayer and download]
+```
+
+### Component responsibilities
+
+| Module | Responsibility |
+| --- | --- |
+| `src/App.tsx` | Application routing |
+| `src/pages/HomePage.tsx` | Speech workspace and eligibility acknowledgment |
+| `src/hooks/useSpeech.ts` | Draft, controls, request state and audio lifecycle |
+| `src/components/tts/` | Text input, selectors, controls and player |
+| `src/api/client.ts` | HTTP client and hosted authorization |
+| `src/services/` | API and synthesis operations |
+| `src/components/legal/LegalPage.tsx` | Shared legal presentation |
+| `proxy.ts` | Hosted invitation and country boundary |
+| `vercel.json` | Hosting routing configuration |
+
+## Request lifecycle
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant UI as Workspace
+  participant Proxy as Web session endpoint
+  participant API as Express API
+  User->>UI: Select language and voice
+  UI->>Proxy: Request short-lived ticket
+  Proxy-->>UI: Signed bearer
+  UI->>API: GET /api/voices with bearer
+  API-->>UI: Voice catalog
+  User->>UI: Confirm age and generate
+  UI->>Proxy: Request fresh ticket
+  Proxy-->>UI: Signed bearer
+  UI->>API: POST /api/tts with adult header
+  alt Accepted and live enabled
+    API-->>UI: Binary MP3
+    UI-->>User: Playback and download
+  else Rejected or unavailable
+    API-->>UI: JSON error
+    UI-->>User: Error and retry guidance
+  end
+```
+
+## Supported controls
+
+| Control | Range or options |
+| --- | --- |
+| Language | English (US), Hindi, Gujarati, German |
+| Voice | Kore, Puck, Charon, Zephyr, Leda, Fenrir |
+| Rate and pitch | 0.5–2 |
+| Volume | 0–1 |
+| Text | Up to 3,000 trimmed UTF-8 bytes and 5,000 UTF-16 code units |
+
+The API is authoritative for validation. A successful response is binary MP3, not an audio URL. Release replaced object URLs and retain downloads only on the participant device.
+
+## Deployment configuration
+
+| Setting | Value |
+| --- | --- |
+| Project | `voiceflow-web` (planned) |
+| Root | `frontend` |
+| Framework | Vite |
+| Node | 22.x |
+| Install / build | `npm ci` / `npm run build` |
+| Output | `dist` |
+| Source outside root | Enabled for shared policy imports |
+
+Set `VITE_API_BASE_URL` to the paired HTTPS API origin plus `/api`. Set `DEMO_SESSION_KEY`, `DEMO_INVITE_HASHES` and `GEMINI_ALLOWED_COUNTRIES` as private server variables. Use separate Production and Preview credentials. Never expose a secret in a `VITE_` variable. The initial proposed country is `IN`; confirm before release.
+
+## Quality and acceptance
+
+The 31 December 2026 Codex report records 26 frontend tests passing, type checking, lint, build and dependency audits passing. Browser regression covered four languages, mobile layout, legal navigation, access checks, playback and download using mocked synthesis. These are local results, not hosted certification.
+
+Before release, verify protected assets and deep links on every serving alias, invalid invitations, country rejection, ticket expiry, withdrawal, readable legal text and direct API denial. If access fails, inspect the exact paired origins, stage variables and proxy routing without printing credentials. If playback fails, inspect response content type and JSON error handling. Keep live synthesis disabled until the release gates in the root audit are satisfied.
